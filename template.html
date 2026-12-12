@@ -1,56 +1,255 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ANVASKA • Работы по объектам</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#152e3b;font:15px system-ui}main,header div{max-width:1120px;margin:auto;padding:24px}header{background:#102e3a;color:white}header div,section,article,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header b{letter-spacing:3px}header b:before{content:'▰ ';color:#51dfb1}header small{color:#bed5dd}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px}h2{font-size:19px}select,button{font:inherit;padding:12px;border:1px solid #d6e0e4;background:white;border-radius:10px;color:inherit;cursor:pointer}select{min-width:240px;font-weight:600}article{display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0}article div,aside{background:white;border:1px solid #dfe7ea;border-radius:16px;padding:20px}article div:first-child{background:#104c50;color:white}strong{display:block;font-size:32px;margin-top:8px}aside{margin-bottom:16px}i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.bar{display:flex;height:14px;overflow:hidden;border-radius:5px;margin:12px 0}.legend{display:flex;gap:9px;flex-wrap:wrap}button{padding:8px;font-size:14px}button[aria-pressed=true]{border-color:#15545b;background:#edf8f7}p,footer{font-size:14px;line-height:1.55;color:#526976}.row{display:grid;grid-template-columns:26% 1fr 105px;align-items:center;padding:11px 0;gap:16px;border-top:1px solid #edf1f3}.row span{text-align:right;font-variant-numeric:tabular-nums}.row .bar{margin:0;height:10px;background:#edf1f3}footer{margin-bottom:35px}
-@media(max-width:680px){main,header div{padding:14px}article{grid-template-columns:1fr 1fr}article div,aside{padding:13px}select{width:100%}.row{grid-template-columns:1fr auto;gap:8px}.row .bar{grid-area:2/1/3/3}header small{font-size:11px}h1{margin-bottom:6px}}
-</style>
-<header><div><b>ANVASKA</b><small>Срез данных · STAMP</small></div></header>
-<main><section><h1>Работы по объектам</h1><select aria-label="Адрес" id="address"><option value="-1">Все адреса</option></select><select id="flat" aria-label="Квартира" disabled><option value="-1">Все квартиры</option></select></section>
-<article id="cards"></article><aside><h2>Статусы работ</h2><div class="bar" id="strip"></div><div class="legend" id="legend"></div><p>Выберите статус, чтобы посмотреть его долю по видам работ.</p></aside>
-<aside><section><h2 id="heading"></h2><small>Позиций / всего</small></section><div id="rows"></div></aside>
-<aside id="details" hidden></aside><footer>Одна позиция — один вид работы в одной квартире. Доли считаются от всех позиций, включая «Н/П». Пустые ячейки означают отсутствие отметки. Наличие статуса не показывает процент готовности объекта. Первичная фотофиксация и замеры из строки № 5 в расчёт не входят.</footer></main>
-<script>
-const data=DATA_JSON;
-const names=['В работе','Замер','ПТО','АОСР','СК','Без отметки','Н/П'], colors=['#dd8420','#935bb1','#3378bc','#408c97','#008465','#d5dfe6','#8697a8'];
-const el=id=>document.getElementById(id), select=el('address');
-data.forEach(([n],i)=>select.add(new Option(n,i)));
-let statusIndex=4;
-const sum=a=>a.reduce((x,y)=>x+y,0),fmt=x=>x.toLocaleString('ru-RU');
-function draw(){
- let chosen=data.filter((_,i)=>select.value==-1||select.value==i),groups=new Map();
- for(const [,,items] of chosen)for(const [title,counts] of items){
- const prev=groups.get(title)||names.map(()=>0);
- groups.set(title,counts.map((x,j)=>x+prev[j]))}
- const flat=el('flat'),details=el('details');
- details.hidden=flat.value==-1;
- if(!details.hidden){
- const [, ,g,ids,tasks]=chosen[0], k=Number(flat.value);
- groups.clear();chosen=[[null,1]];
- details.replaceChildren();
- const h=document.createElement('h2');h.textContent='Квартира № '+ids[k]+' · перечень работ';details.append(h);
- for(const [idx,label,marks] of tasks){
- const title=g[idx][0],j=Number(marks[k]);
- if(!groups.has(title)){groups.set(title,names.map(()=>0));const heading=document.createElement('h3');heading.textContent=title;details.append(heading)}
- groups.get(title)[j]++;
- const r=document.createElement('p');r.className='line';const b=document.createElement('b');b.style.borderLeft='6px solid '+colors[j];b.style.paddingLeft='8px';b.textContent=names[j];r.append(label,b);details.append(r)
- }
- }
- const totals=names.map((_,j)=>sum([...groups.values()].map(a=>a[j]))),total=sum(totals);
- el('cards').innerHTML=['Квартир','Позиций','Отметок СК','Без отметки'].map((n,j)=>'<div>'+n+'<strong>'+fmt([sum(chosen.map(d=>d[1])),total,totals[4],totals[5]][j])+'</strong></div>').join('');
- const bar=(j,x,t)=>'<div style="background:'+colors[j]+';width:'+100*x/(t||1)+'%"></div>';
- el('strip').innerHTML=totals.map((x,j)=>bar(j,x,total)).join('');
- el('legend').replaceChildren();
- names.forEach((n,j)=>{const b=document.createElement('button');b.setAttribute('aria-pressed',j===statusIndex);b.innerHTML='<i style="background:'+colors[j]+'"></i>'+n+' <b>'+fmt(totals[j])+'</b>';b.onclick=()=>{statusIndex=j;draw()};el('legend').append(b)});
- el('heading').textContent=names[statusIndex]+' по видам работ';
- el('rows').replaceChildren();
- for(const [title,a] of groups){
- const r=document.createElement('div'),x=a[statusIndex],t=sum(a);r.className='row';
- r.innerHTML='<div></div><div class="bar">'+bar(statusIndex,x,t)+'</div><span>'+fmt(x)+' / '+fmt(t)+'</span>';
- r.firstChild.textContent=title;el('rows').append(r)}
-}
-select.onchange=()=>{
- const f=el('flat');f.replaceChildren(new Option('Все квартиры','-1'));f.disabled=select.value==-1;
- if(!f.disabled)data[select.value][3].map((id,i)=>[id,i]).sort((a,b)=>a[0]-b[0]).forEach(([id,i])=>f.add(new Option('Квартира № '+id,i)));
- f.value='-1';draw()
-};
-el('flat').onchange=draw;select.onchange();
-</script></html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Статистика работ · ANVASKA</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #122e39;
+      --muted: #506975;
+      --line: #d6e1e4;
+      --accent: #006c56;
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f1f5f5; color: var(--ink); }
+    .wrap { max-width: 1160px; margin: auto; padding: 0 24px; }
+    header { background: #102e3a; color: #fff; padding: 17px 0; }
+    header .wrap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    header b { letter-spacing: .14em; }
+    header time { color: #c6dce1; }
+    h1 { margin: 24px 0 16px; font-size: clamp(1.7rem, 4vw, 2.45rem); letter-spacing: -.035em; }
+    h2 { font-size: 1.18rem; margin: 0 0 12px; }
+    h3 { font-size: 1rem; margin: 18px 0 4px; }
+    .filters, .metrics { display: grid; gap: 12px; margin-bottom: 16px; }
+    .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 700px; }
+    .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    label { display: block; font-size: .88rem; font-weight: 650; }
+    select, button { font: inherit; color: inherit; }
+    select { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    select:disabled { background: #f1f5f5; color: var(--muted); }
+    :focus-visible { outline: 3px solid #08786d; outline-offset: 3px; }
+    .card, .panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .card:first-child { background: #104c50; color: #fff; }
+    .card strong { display: block; font-size: clamp(1.45rem, 3vw, 2rem); font-variant-numeric: tabular-nums; }
+    .panel { margin-bottom: 14px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: white; cursor: pointer; }
+    button[aria-pressed="true"] { border-color: var(--accent); background: #e6f4ef; }
+    .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 4px; }
+    .group-row { display: grid; grid-template-columns: 1fr 2fr 95px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid #e8eeee; }
+    .group-row span { text-align: right; font-variant-numeric: tabular-nums; }
+    .bar { height: 9px; border-radius: 6px; background: #e6edef; overflow: hidden; }
+    .bar div { height: 100%; }
+    .inspection { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
+    .inspection div { display: flex; gap: 6px; }
+    .inspection dd { margin: 0; font-weight: 700; }
+    .task { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 0; border-top: 1px solid #e8eeee; }
+    .task b { flex-shrink: 0; font-size: .82rem; }
+    .note { color: var(--muted); font-size: .875rem; }
+    footer { padding-bottom: 24px; }
+    @media (max-width: 650px) {
+      .wrap { padding: 0 12px; }
+      .filters, .metrics { gap: 8px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .card, .panel { padding: 12px; }
+      .group-row { grid-template-columns: 1fr auto; gap: 4px 10px; }
+      .bar { grid-area: 2 / 1 / 3 / 3; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><b>ANVASKA</b><time id="built-at"></time></div></header>
+  <main class="wrap">
+    <h1>Статистика работ по объектам</h1>
+    <div class="filters">
+      <label>Адрес<select id="address"><option value="">Все адреса</option></select></label>
+      <label>Квартира<select id="apartment" disabled><option value="">Все квартиры</option></select></label>
+    </div>
+    <noscript><p>Для фильтров и расчёта показателей включите JavaScript.</p></noscript>
+    <p id="load-error" hidden>Данные не загрузились. Попробуйте обновить страницу.</p>
+    <div class="metrics" id="metrics" aria-live="polite"></div>
+
+    <section class="panel" aria-labelledby="status-title">
+      <h2 id="status-title">Статусы работ</h2>
+      <div class="legend" id="status-buttons" role="group" aria-label="Статус для разбивки по видам работ"></div>
+      <div id="groups" aria-label="Число позиций выбранного статуса по видам работ"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="inspection-title">
+      <h2 id="inspection-title">Первичная фотофиксация, 3D-модель и замеры</h2>
+      <dl class="inspection" id="inspection"></dl>
+    </section>
+
+    <section class="panel" id="details" aria-labelledby="details-title" hidden>
+      <h2 id="details-title"></h2>
+      <label>Статус работы<select id="task-status"><option value="all">Все статусы</option></select></label>
+      <div id="tasks"></div>
+    </section>
+
+    <footer class="note">Одна позиция соответствует одному виду работы в одной квартире. Разбивка показывает число отметок выбранного статуса из всех позиций группы, включая «Н/П». Пустая ячейка учитывается как «Без отметки». Строка первичной фиксации в число работ не входит.</footer>
+  </main>
+
+  <script type="application/json" id="data">DATA_JSON</script>
+  <script>
+    function renderDashboard(data) {
+      const byId = id => document.getElementById(id);
+      const address = byId('address');
+      const apartment = byId('apartment');
+      const taskStatus = byId('task-status');
+      const statusButtons = byId('status-buttons');
+      const format = new Intl.NumberFormat('ru-RU');
+      const colors = ['#65717c', '#9c4f05', '#784ca1', '#245da4', '#396d7a', '#087459', '#535e6e'];
+      const statusLabel = mark => mark || 'Без отметки';
+      const countsFor = marks => new Map(marks.map(mark => [mark, 0]));
+      let selectedStatus = 'СК';
+
+      function element(tag, value = '', className = '') {
+        const node = document.createElement(tag);
+        node.textContent = value;
+        node.className = className;
+        return node;
+      }
+
+      const builtAt = byId('built-at');
+      builtAt.dateTime = data.builtAt;
+      builtAt.textContent = 'Срез от ' + new Intl.DateTimeFormat('ru-RU', {
+        dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Moscow'
+      }).format(new Date(data.builtAt)) + ' МСК';
+
+      data.sites.forEach((site, index) => address.add(new Option(site.address, index)));
+      data.statuses.forEach(mark => taskStatus.add(new Option(statusLabel(mark), mark)));
+
+      const buttons = new Map(data.statuses.map((mark, index) => {
+        const button = element('button');
+        const dot = element('span', '', 'dot');
+        dot.style.backgroundColor = colors[index];
+        dot.setAttribute('aria-hidden', 'true');
+        const label = element('span');
+        button.type = 'button';
+        button.append(dot, label);
+        button.addEventListener('click', () => {
+          selectedStatus = mark;
+          redraw();
+        });
+        statusButtons.append(button);
+        return [mark, { button, label }];
+      }));
+
+      function redraw() {
+        const sites = address.value === '' ? data.sites : [data.sites[Number(address.value)]];
+        const flatIndex = apartment.value === '' ? null : Number(apartment.value);
+        const counts = countsFor(data.statuses);
+        const inspections = countsFor(data.inspectionStatuses);
+        const groups = new Map();
+        let apartmentCount = 0;
+        let positions = 0;
+
+        for (const site of sites) {
+          const indices = flatIndex === null ? site.apartments.map((_, index) => index) : [flatIndex];
+          apartmentCount += indices.length;
+          for (const index of indices) {
+            const mark = site.inspection[index];
+            inspections.set(mark, inspections.get(mark) + 1);
+          }
+          for (const group of site.groups) {
+            if (!groups.has(group.id)) groups.set(group.id, { name: group.name, total: 0, selected: 0 });
+            const summary = groups.get(group.id);
+            for (const task of group.tasks) {
+              for (const index of indices) {
+                const mark = task.marks[index];
+                counts.set(mark, counts.get(mark) + 1);
+                summary.total++;
+                if (mark === selectedStatus) summary.selected++;
+                positions++;
+              }
+            }
+          }
+        }
+
+        const metrics = [['Квартиры', apartmentCount], ['Позиции работ', positions],
+          ['Отметки СК', counts.get('СК')], ['Без отметки', counts.get('')]];
+        byId('metrics').replaceChildren(...metrics.map(([label, count]) => {
+          const card = element('div', label, 'card');
+          card.append(element('strong', format.format(count)));
+          return card;
+        }));
+        for (const [mark, { button, label }] of buttons) {
+          button.setAttribute('aria-pressed', String(mark === selectedStatus));
+          label.textContent = statusLabel(mark) + ' · ' + format.format(counts.get(mark));
+        }
+        byId('groups').replaceChildren(...Array.from(groups.values(), group => {
+          const row = element('div', '', 'group-row');
+          const bar = element('div', '', 'bar');
+          const fill = element('div');
+          fill.style.width = (group.total ? group.selected / group.total * 100 : 0) + '%';
+          fill.style.backgroundColor = colors[data.statuses.indexOf(selectedStatus)];
+          bar.setAttribute('aria-hidden', 'true');
+          bar.append(fill);
+          row.append(element('div', group.name), bar,
+            element('span', format.format(group.selected) + ' / ' + format.format(group.total)));
+          return row;
+        }));
+        byId('inspection').replaceChildren(...Array.from(inspections, ([mark, count]) => {
+          const item = element('div');
+          item.append(element('dt', statusLabel(mark)), element('dd', format.format(count)));
+          return item;
+        }));
+        renderTasks(sites[0], flatIndex);
+      }
+
+      function renderTasks(site, index) {
+        const details = byId('details');
+        details.hidden = index === null;
+        if (index === null) return;
+        byId('details-title').textContent = 'Работы в квартире № ' + site.apartments[index];
+        const rows = [];
+        for (const group of site.groups) {
+          const tasks = group.tasks.filter(task =>
+            taskStatus.value === 'all' || task.marks[index] === taskStatus.value);
+          if (!tasks.length) continue;
+          rows.push(element('h3', group.name));
+          for (const task of tasks) {
+            const mark = task.marks[index];
+            const row = element('div', '', 'task');
+            const badge = element('b', statusLabel(mark));
+            badge.style.color = colors[data.statuses.indexOf(mark)];
+            row.append(element('span', task.name), badge);
+            rows.push(row);
+          }
+        }
+        byId('tasks').replaceChildren(...(rows.length ? rows : [element('p', 'Работ с этой отметкой нет.')]));
+      }
+
+      address.addEventListener('change', () => {
+        apartment.replaceChildren(new Option('Все квартиры', ''));
+        apartment.disabled = address.value === '';
+        if (!apartment.disabled) {
+          data.sites[Number(address.value)].apartments
+            .map((number, index) => ({ number, index }))
+            .sort((a, b) => Number(a.number) - Number(b.number))
+            .forEach(({ number, index }) => apartment.add(new Option('Квартира № ' + number, index)));
+        }
+        taskStatus.value = 'all';
+        redraw();
+      });
+      apartment.addEventListener('change', () => {
+        taskStatus.value = 'all';
+        redraw();
+      });
+      taskStatus.addEventListener('change', () =>
+        renderTasks(data.sites[Number(address.value)], Number(apartment.value)));
+      redraw();
+    }
+
+    try {
+      renderDashboard(JSON.parse(document.getElementById('data').textContent));
+    } catch (error) {
+      document.getElementById('load-error').hidden = false;
+      console.error(error);
+    }
+  </script>
+</body>
+</html>
