@@ -1,0 +1,37 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ANVASKA • Работы по объектам</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#152e3b;font:15px system-ui}main,header div{max-width:1120px;margin:auto;padding:24px}header{background:#102e3a;color:white}header div,section,article,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header b{letter-spacing:3px}header b:before{content:'▰ ';color:#51dfb1}header small{color:#bed5dd}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px}h2{font-size:19px}select,button{font:inherit;padding:12px;border:1px solid #d6e0e4;background:white;border-radius:10px;color:inherit;cursor:pointer}select{min-width:240px;font-weight:600}article{display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0}article div,aside{background:white;border:1px solid #dfe7ea;border-radius:16px;padding:20px}article div:first-child{background:#104c50;color:white}strong{display:block;font-size:32px;margin-top:8px}aside{margin-bottom:16px}i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.bar{display:flex;height:14px;overflow:hidden;border-radius:5px;margin:12px 0}.legend{display:flex;gap:9px;flex-wrap:wrap}button{padding:8px;font-size:14px}button[aria-pressed=true]{border-color:#15545b;background:#edf8f7}p,footer{font-size:14px;line-height:1.55;color:#526976}.row{display:grid;grid-template-columns:26% 1fr 105px;align-items:center;padding:11px 0;gap:16px;border-top:1px solid #edf1f3}.row span{text-align:right;font-variant-numeric:tabular-nums}.row .bar{margin:0;height:10px;background:#edf1f3}footer{margin-bottom:35px}
+@media(max-width:680px){main,header div{padding:14px}article{grid-template-columns:1fr 1fr}article div,aside{padding:13px}select{width:100%}.row{grid-template-columns:1fr auto;gap:8px}.row .bar{grid-area:2/1/3/3}header small{font-size:11px}h1{margin-bottom:6px}}
+</style>
+<header><div><b>ANVASKA</b><small>Срез данных · STAMP</small></div></header>
+<main><section><h1>Работы по объектам</h1><select aria-label="Адрес" id="address"><option value="-1">Все адреса</option></select></section>
+<article id="cards"></article><aside><h2>Статусы работ</h2><div class="bar" id="strip"></div><div class="legend" id="legend"></div><p>Выберите статус, чтобы посмотреть его долю по видам работ.</p></aside>
+<aside><section><h2 id="heading"></h2><small>Позиций / всего</small></section><div id="rows"></div></aside>
+<footer>Одна позиция — один вид работы в одной квартире. Доли считаются от всех позиций, включая «Н/П». Пустые ячейки означают отсутствие отметки. Наличие статуса не показывает процент готовности объекта. Первичная фотофиксация и замеры из строки № 5 в расчёт не входят.</footer></main>
+<script>
+const data=DATA_JSON;
+const names=['В работе','Замер','ПТО','АОСР','СК','Без отметки','Н/П'], colors=['#dd8420','#935bb1','#3378bc','#408c97','#008465','#d5dfe6','#8697a8'];
+const el=id=>document.getElementById(id), select=el('address');
+data.forEach(([n],i)=>select.add(new Option(n,i)));
+let statusIndex=4;
+const sum=a=>a.reduce((x,y)=>x+y,0),fmt=x=>x.toLocaleString('ru-RU');
+function draw(){
+ const chosen=data.filter((_,i)=>select.value==-1||select.value==i),groups=new Map();
+ for(const [,,items] of chosen)for(const [title,counts] of items){
+ const prev=groups.get(title)||names.map(()=>0);
+ groups.set(title,counts.map((x,j)=>x+prev[j]))}
+ const totals=names.map((_,j)=>sum([...groups.values()].map(a=>a[j]))),total=sum(totals);
+ el('cards').innerHTML=['Квартир','Позиций','Отметок СК','Без отметки'].map((n,j)=>'<div>'+n+'<strong>'+fmt([sum(chosen.map(d=>d[1])),total,totals[4],totals[5]][j])+'</strong></div>').join('');
+ const bar=(j,x,t)=>'<div style="background:'+colors[j]+';width:'+100*x/(t||1)+'%"></div>';
+ el('strip').innerHTML=totals.map((x,j)=>bar(j,x,total)).join('');
+ el('legend').replaceChildren();
+ names.forEach((n,j)=>{const b=document.createElement('button');b.setAttribute('aria-pressed',j===statusIndex);b.innerHTML='<i style="background:'+colors[j]+'"></i>'+n+' <b>'+fmt(totals[j])+'</b>';b.onclick=()=>{statusIndex=j;draw()};el('legend').append(b)});
+ el('heading').textContent=names[statusIndex]+' по видам работ';
+ el('rows').replaceChildren();
+ for(const [title,a] of groups){
+ const r=document.createElement('div'),x=a[statusIndex],t=sum(a);r.className='row';
+ r.innerHTML='<div></div><div class="bar">'+bar(statusIndex,x,t)+'</div><span>'+fmt(x)+' / '+fmt(t)+'</span>';
+ r.firstChild.textContent=title;el('rows').append(r)}
+}
+select.onchange=draw;draw();
+</script></html>
