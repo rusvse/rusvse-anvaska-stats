@@ -4,10 +4,10 @@
 @media(max-width:680px){main,header div{padding:14px}article{grid-template-columns:1fr 1fr}article div,aside{padding:13px}select{width:100%}.row{grid-template-columns:1fr auto;gap:8px}.row .bar{grid-area:2/1/3/3}header small{font-size:11px}h1{margin-bottom:6px}}
 </style>
 <header><div><b>ANVASKA</b><small>Срез данных · STAMP</small></div></header>
-<main><section><h1>Работы по объектам</h1><select aria-label="Адрес" id="address"><option value="-1">Все адреса</option></select></section>
+<main><section><h1>Работы по объектам</h1><select aria-label="Адрес" id="address"><option value="-1">Все адреса</option></select><select id="flat" aria-label="Квартира" disabled><option value="-1">Все квартиры</option></select></section>
 <article id="cards"></article><aside><h2>Статусы работ</h2><div class="bar" id="strip"></div><div class="legend" id="legend"></div><p>Выберите статус, чтобы посмотреть его долю по видам работ.</p></aside>
 <aside><section><h2 id="heading"></h2><small>Позиций / всего</small></section><div id="rows"></div></aside>
-<footer>Одна позиция — один вид работы в одной квартире. Доли считаются от всех позиций, включая «Н/П». Пустые ячейки означают отсутствие отметки. Наличие статуса не показывает процент готовности объекта. Первичная фотофиксация и замеры из строки № 5 в расчёт не входят.</footer></main>
+<aside id="details" hidden></aside><footer>Одна позиция — один вид работы в одной квартире. Доли считаются от всех позиций, включая «Н/П». Пустые ячейки означают отсутствие отметки. Наличие статуса не показывает процент готовности объекта. Первичная фотофиксация и замеры из строки № 5 в расчёт не входят.</footer></main>
 <script>
 const data=DATA_JSON;
 const names=['В работе','Замер','ПТО','АОСР','СК','Без отметки','Н/П'], colors=['#dd8420','#935bb1','#3378bc','#408c97','#008465','#d5dfe6','#8697a8'];
@@ -16,10 +16,24 @@ data.forEach(([n],i)=>select.add(new Option(n,i)));
 let statusIndex=4;
 const sum=a=>a.reduce((x,y)=>x+y,0),fmt=x=>x.toLocaleString('ru-RU');
 function draw(){
- const chosen=data.filter((_,i)=>select.value==-1||select.value==i),groups=new Map();
+ let chosen=data.filter((_,i)=>select.value==-1||select.value==i),groups=new Map();
  for(const [,,items] of chosen)for(const [title,counts] of items){
  const prev=groups.get(title)||names.map(()=>0);
  groups.set(title,counts.map((x,j)=>x+prev[j]))}
+ const flat=el('flat'),details=el('details');
+ details.hidden=flat.value==-1;
+ if(!details.hidden){
+ const [, ,g,ids,tasks]=chosen[0], k=Number(flat.value);
+ groups.clear();chosen=[[null,1]];
+ details.replaceChildren();
+ const h=document.createElement('h2');h.textContent='Квартира № '+ids[k]+' · перечень работ';details.append(h);
+ for(const [idx,label,marks] of tasks){
+ const title=g[idx][0],j=Number(marks[k]);
+ if(!groups.has(title)){groups.set(title,names.map(()=>0));const heading=document.createElement('h3');heading.textContent=title;details.append(heading)}
+ groups.get(title)[j]++;
+ const r=document.createElement('p');r.className='line';const b=document.createElement('b');b.style.borderLeft='6px solid '+colors[j];b.style.paddingLeft='8px';b.textContent=names[j];r.append(label,b);details.append(r)
+ }
+ }
  const totals=names.map((_,j)=>sum([...groups.values()].map(a=>a[j]))),total=sum(totals);
  el('cards').innerHTML=['Квартир','Позиций','Отметок СК','Без отметки'].map((n,j)=>'<div>'+n+'<strong>'+fmt([sum(chosen.map(d=>d[1])),total,totals[4],totals[5]][j])+'</strong></div>').join('');
  const bar=(j,x,t)=>'<div style="background:'+colors[j]+';width:'+100*x/(t||1)+'%"></div>';
@@ -33,5 +47,10 @@ function draw(){
  r.innerHTML='<div></div><div class="bar">'+bar(statusIndex,x,t)+'</div><span>'+fmt(x)+' / '+fmt(t)+'</span>';
  r.firstChild.textContent=title;el('rows').append(r)}
 }
-select.onchange=draw;draw();
+select.onchange=()=>{
+ const f=el('flat');f.replaceChildren(new Option('Все квартиры','-1'));f.disabled=select.value==-1;
+ if(!f.disabled)data[select.value][3].map((id,i)=>[id,i]).sort((a,b)=>a[0]-b[0]).forEach(([id,i])=>f.add(new Option('Квартира № '+id,i)));
+ f.value='-1';draw()
+};
+el('flat').onchange=draw;select.onchange();
 </script></html>
